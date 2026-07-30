@@ -77,6 +77,7 @@ body{background:var(--bg);color:var(--ink);line-height:1.6;
 
 .empty{margin-top:16px;padding:26px 16px;text-align:center;color:var(--ink-3);font-size:.88rem;
   border:1px dashed var(--line);border-radius:13px}
+.mode{margin:16px 0 -4px;font-size:.8rem;font-weight:800;color:var(--brand-2);letter-spacing:.02em}
 
 /* ── 畳んである説明 ── */
 details{margin:22px 0 0;border-top:1px solid var(--line);padding-top:12px}
@@ -95,31 +96,35 @@ footer{padding:22px 0 40px;font-size:.76rem;color:var(--ink-3)}
 
   <header class="top">
     <div class="title"><span class="mk">🔎</span><span>アレルギー確認セット</span></div>
-    <p class="claim">このサイトは、お店が安全かどうかを判断しません。確かめるための行き先をまとめて出すだけです。</p>
+    <p class="claim">地域を入れると<b>店を探せます</b>。店名を入れると<b>その店を確かめられます</b>。
+      このサイトは、お店が安全かどうかは判断しません。</p>
   </header>
 
   <div class="box">
     <div class="field">
-      <input id="name" type="text" inputmode="search" autocomplete="off"
-             placeholder="店名を入れる　例：一蘭" aria-label="店名">
+      <input id="area" type="text" inputmode="search" autocomplete="off"
+             placeholder="どこで探す？　例：渋谷" aria-label="地域">
     </div>
     <div class="area">
-      <input id="area" type="text" autocomplete="off"
-             placeholder="地域（任意）　例：渋谷" aria-label="地域">
+      <input id="name" type="text" autocomplete="off"
+             placeholder="店名（決まっていれば）　例：一蘭" aria-label="店名">
     </div>
 
     <p class="chiphead">避けたいもの</p>
     <div class="chips" id="chips" role="group" aria-label="避けたいもの"></div>
   </div>
 
+  <p class="mode" id="mode" hidden></p>
   <div class="acts" id="acts" hidden></div>
-  <div class="empty" id="empty">店名を入れると、行き先が出ます</div>
+  <div class="empty" id="empty">地域か店名を入れると、行き先が出ます</div>
 
   <details>
     <summary>このサイトについて</summary>
     <div class="in">
-      <p><b>やっていること</b>：入れた店名から、その店を調べるための検索リンクを組み立てているだけです。
+      <p><b>やっていること</b>：入れた地域や店名から、調べるための検索リンクを組み立てているだけです。
       お店の情報を集めて持ってはいません。</p>
+      <p><b>「探す」と出るとき</b>：地域と避けたいものから、<b>お店側が「対応している」と書いている情報を探しに行く</b>検索を組み立てています。
+      そこに出てきたお店を、うちが確認したわけではありません。</p>
       <p><b>やっていないこと</b>：「この店は食べられる」「対応している」といった判断は一切していません。
       リンク先で<b>お店自身が出している情報</b>を見て、最後はお店に確かめてください。</p>
       <p><b>出どころ</b>：ボタンには行き先のサービス名を書いてあります。うちが書いた情報ではありません。</p>
@@ -137,14 +142,14 @@ footer{padding:22px 0 40px;font-size:.76rem;color:var(--ink-3)}
 
   // 特定原材料8品目（食品表示法で表示が義務づけられているもの）＋よく挙がるもの
   var ITEMS = [
-    { key:"wheat",   label:"小麦",   q:"小麦 グルテン" },
-    { key:"egg",     label:"卵",     q:"卵" },
-    { key:"milk",    label:"乳",     q:"乳 牛乳" },
-    { key:"buck",    label:"そば",   q:"そば" },
-    { key:"peanut",  label:"落花生", q:"落花生 ピーナッツ" },
-    { key:"shrimp",  label:"えび",   q:"えび" },
-    { key:"crab",    label:"かに",   q:"かに" },
-    { key:"walnut",  label:"くるみ", q:"くるみ" }
+    { key:"wheat",   label:"小麦",   q:"小麦 グルテン",      seek:"グルテンフリー" },
+    { key:"egg",     label:"卵",     q:"卵",                 seek:"卵不使用" },
+    { key:"milk",    label:"乳",     q:"乳 牛乳",            seek:"乳製品不使用" },
+    { key:"buck",    label:"そば",   q:"そば",               seek:"そばアレルギー対応" },
+    { key:"peanut",  label:"落花生", q:"落花生 ピーナッツ",  seek:"ピーナッツ不使用" },
+    { key:"shrimp",  label:"えび",   q:"えび",               seek:"甲殻類不使用" },
+    { key:"crab",    label:"かに",   q:"かに",               seek:"甲殻類不使用" },
+    { key:"walnut",  label:"くるみ", q:"くるみ",             seek:"ナッツ不使用" }
   ];
 
   var elName  = document.getElementById("name");
@@ -169,13 +174,13 @@ footer{padding:22px 0 40px;font-size:.76rem;color:var(--ink-3)}
     elChips.appendChild(b);
   });
 
-  function pickedWords(){
-    return ITEMS.filter(function(i){ return picked.has(i.key); })
-                .map(function(i){ return i.q; }).join(" ");
-  }
-  function pickedLabels(){
-    return ITEMS.filter(function(i){ return picked.has(i.key); })
-                .map(function(i){ return i.label; }).join("・");
+  function chosen(){ return ITEMS.filter(function(i){ return picked.has(i.key); }); }
+  function pickedWords(){ return chosen().map(function(i){ return i.q; }).join(" "); }
+  function pickedLabels(){ return chosen().map(function(i){ return i.label; }).join("・"); }
+  // 「探す」ときに使う語。品目ごとに、実際に店側が使う言い回しに寄せる
+  function seekWords(){
+    var w = chosen().map(function(i){ return i.seek; });
+    return w.length ? w.join(" ") : "アレルギー対応";
   }
 
   var g   = function(q){ return "https://www.google.com/search?q=" + encodeURIComponent(q); };
@@ -187,7 +192,40 @@ footer{padding:22px 0 40px;font-size:.76rem;color:var(--ink-3)}
            "&sa=" + encodeURIComponent(area);
   };
 
-  function build(name, area){
+  /* ── 店を探す（店名がまだ決まっていないとき） ── */
+  function buildSeek(area){
+    var seek   = seekWords();
+    var labels = pickedLabels();
+    var where  = area || "";
+
+    return [
+      {
+        pri:true, ic:"🔍", t:(labels ? labels + "に配慮した店を探す" : "アレルギー対応の店を探す"),
+        s:"Google検索｜" + (where ? where + "で" : "") + "「" + seek + "」",
+        url:g((where + " " + seek + " 飲食店").trim())
+      },
+      {
+        ic:"📍", t:"地図で見る",
+        s:"Googleマップ｜" + (where ? where + "の" : "") + seek,
+        url:map((where + " " + seek).trim())
+      },
+      {
+        ic:"💬", t:"当事者の記録から探す",
+        s:labels ? ("Google検索｜" + labels + "アレルギーの人が行った店") : "Google検索｜アレルギーの人が行った店",
+        url:g((where + " " + (pickedWords() || "アレルギー") + " アレルギー 外食 ブログ").trim())
+      },
+      {
+        // 食べログはURLでのエリア指定が効かず全国検索になる（2026-07-30 実機確認）。
+        // 期待を外さないよう、ラベルで「全国」と明示する。
+        ic:"🍽", t:"食べログで探す",
+        s:"食べログ｜「" + seek + "」で全国から（地域の指定は効きません）",
+        url:tab(seek, "")
+      }
+    ];
+  }
+
+  /* ── 決めた店を確かめる（店名が入っているとき） ── */
+  function buildCheck(name, area){
     var full  = area ? (name + " " + area) : name;
     var words = pickedWords();
     var labels = pickedLabels();
@@ -199,7 +237,7 @@ footer{padding:22px 0 40px;font-size:.76rem;color:var(--ink-3)}
         url:g(full + " アレルギー " + (words || "アレルゲン"))
       },
       {
-        ic:"🍽", t:"食べログで見る",
+        ic:"🍽", t:"食べログでメニューを見る",
         s:"食べログ｜メニューと写真",
         url:tab(name, area)
       },
@@ -224,14 +262,23 @@ footer{padding:22px 0 40px;font-size:.76rem;color:var(--ink-3)}
   function render(){
     var name = elName.value.trim();
     var area = elArea.value.trim();
+    var elMode = document.getElementById("mode");
 
-    if (!name){
-      elActs.hidden = true; elEmpty.hidden = false; elActs.textContent = "";
+    if (!name && !area){
+      elActs.hidden = true; elMode.hidden = true;
+      elEmpty.hidden = false; elActs.textContent = "";
       return;
     }
     elEmpty.hidden = true; elActs.hidden = false; elActs.textContent = "";
 
-    build(name, area).forEach(function(a){
+    // 店名が入っていればその店を確かめる。入っていなければ店を探す。
+    var seeking = !name;
+    elMode.hidden = false;
+    elMode.textContent = seeking ? "店を探す" : "この店を確かめる";
+
+    var list = seeking ? buildSeek(area) : buildCheck(name, area);
+
+    list.forEach(function(a){
       var el = document.createElement("a");
       el.className = "act" + (a.pri ? " pri" : "");
       el.href = a.url; el.target = "_blank"; el.rel = "noopener noreferrer";
